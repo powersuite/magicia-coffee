@@ -5,6 +5,8 @@ import { BUSINESS_INFO } from "@/lib/constants";
 
 export default function RequestQuotePage() {
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -19,13 +21,30 @@ export default function RequestQuotePage() {
     duration: "",
     details: "",
     howHeard: "",
+    website: "",
   });
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    // TODO: Connect to form handling service
-    console.log("Quote request submitted:", formData);
-    setSubmitted(true);
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setSubmitted(true);
+      } else {
+        setError(data.error || "Something went wrong. Please try again or call us at 321-321-5676.");
+      }
+    } catch {
+      setError("Something went wrong. Please try again or call us at 321-321-5676.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleChange = (field: string, value: string) => {
@@ -64,7 +83,7 @@ export default function RequestQuotePage() {
                 <a href={BUSINESS_INFO.emailLink} className="text-plum font-semibold">{BUSINESS_INFO.email}</a>
               </p>
               <button
-                onClick={() => { setSubmitted(false); setFormData({ name: "", email: "", phone: "", eventType: "", eventDate: "", eventTime: "", guestCount: "", eventLocation: "", city: "", venueType: "", duration: "", details: "", howHeard: "" }); }}
+                onClick={() => { setSubmitted(false); setError(null); setFormData({ name: "", email: "", phone: "", eventType: "", eventDate: "", eventTime: "", guestCount: "", eventLocation: "", city: "", venueType: "", duration: "", details: "", howHeard: "", website: "" }); }}
                 className="text-plum hover:text-purple font-semibold transition-colors"
               >
                 Submit Another Request
@@ -82,6 +101,17 @@ export default function RequestQuotePage() {
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-8">
+                {/* Honeypot */}
+                <input
+                  type="text"
+                  name="website"
+                  value={formData.website}
+                  onChange={(e) => handleChange("website", e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  style={{ position: "absolute", left: "-9999px", width: "1px", height: "1px", opacity: 0 }}
+                />
                 {/* Contact Info */}
                 <div>
                   <h3 className="text-lg font-bold text-darkest font-[family-name:var(--font-playfair)] mb-4 pb-2 border-b border-cream">
@@ -228,11 +258,27 @@ export default function RequestQuotePage() {
                   </div>
                 </div>
 
+                {error && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm">
+                    {error}
+                  </div>
+                )}
                 <button
                   type="submit"
-                  className="w-full bg-purple hover:bg-deep-purple text-cream py-4 rounded-full font-semibold transition-colors shadow-md text-lg"
+                  disabled={submitting}
+                  className="w-full bg-purple hover:bg-deep-purple text-cream py-4 rounded-full font-semibold transition-colors shadow-md text-lg disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  Submit Quote Request
+                  {submitting ? (
+                    <span className="inline-flex items-center gap-2">
+                      <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                      </svg>
+                      Submitting...
+                    </span>
+                  ) : (
+                    "Submit Quote Request"
+                  )}
                 </button>
                 <p className="text-center text-darkest/50 text-sm">
                   Free, no-obligation quote. We&apos;ll respond within 24 hours.

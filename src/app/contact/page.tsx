@@ -6,19 +6,38 @@ import { BUSINESS_INFO } from "@/lib/constants";
 
 export default function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     phone: "",
     subject: "",
     message: "",
+    website: "",
   });
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    // TODO: Connect to form handling service (Formspree, Netlify Forms, or API route)
-    console.log("Contact form submitted:", formData);
-    setSubmitted(true);
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setSubmitted(true);
+      } else {
+        setError(data.error || "Something went wrong. Please try again or call us at 321-321-5676.");
+      }
+    } catch {
+      setError("Something went wrong. Please try again or call us at 321-321-5676.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -128,7 +147,7 @@ export default function ContactPage() {
                     Thank you for reaching out! We&apos;ll get back to you within 24 hours.
                   </p>
                   <button
-                    onClick={() => { setSubmitted(false); setFormData({ name: "", email: "", phone: "", subject: "", message: "" }); }}
+                    onClick={() => { setSubmitted(false); setError(null); setFormData({ name: "", email: "", phone: "", subject: "", message: "", website: "" }); }}
                     className="text-plum hover:text-purple font-semibold transition-colors"
                   >
                     Send Another Message
@@ -140,6 +159,17 @@ export default function ContactPage() {
                     Send Us a Message
                   </h2>
                   <form onSubmit={handleSubmit} className="space-y-5">
+                    {/* Honeypot */}
+                    <input
+                      type="text"
+                      name="website"
+                      value={formData.website}
+                      onChange={(e) => setFormData({ ...formData, website: e.target.value })}
+                      tabIndex={-1}
+                      autoComplete="off"
+                      aria-hidden="true"
+                      style={{ position: "absolute", left: "-9999px", width: "1px", height: "1px", opacity: 0 }}
+                    />
                     <div>
                       <label htmlFor="name" className="block text-sm font-semibold text-darkest mb-2">Name *</label>
                       <input
@@ -191,11 +221,27 @@ export default function ContactPage() {
                         placeholder="How can we help you?"
                       />
                     </div>
+                    {error && (
+                      <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm">
+                        {error}
+                      </div>
+                    )}
                     <button
                       type="submit"
-                      className="w-full bg-purple hover:bg-deep-purple text-cream py-4 rounded-full font-semibold transition-colors shadow-md text-lg"
+                      disabled={submitting}
+                      className="w-full bg-purple hover:bg-deep-purple text-cream py-4 rounded-full font-semibold transition-colors shadow-md text-lg disabled:opacity-60 disabled:cursor-not-allowed"
                     >
-                      Send Message
+                      {submitting ? (
+                        <span className="inline-flex items-center gap-2">
+                          <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                          </svg>
+                          Sending...
+                        </span>
+                      ) : (
+                        "Send Message"
+                      )}
                     </button>
                   </form>
                 </div>
